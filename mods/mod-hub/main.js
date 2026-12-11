@@ -179,6 +179,7 @@ export default class ModHub extends View {
   }
 
   async refreshIndex(cx) {
+    if (this.refreshing) return;
     if (!this.index) this.indexState = "loading";
     this.indexError = null;
     this.refreshing = true;
@@ -557,13 +558,24 @@ export default class ModHub extends View {
 
   // Keys ------------------------------------------------------------------------------------
 
+  clearSearch(id, cx) {
+    this.inputs[id].set_value("");
+    this.queries[id] = "";
+    this.shown = PAGE;
+    this.inputs[id].focus();
+    cx.notify();
+  }
+
   key(e, cx) {
     const k = e.keystroke ?? e.key;
     if (k === "escape") {
       if (this.lightbox) this.lightbox = null;
       else if (this.sheet) return this.cancelSheet(cx);
       else if (this.detail) this.detail = null;
-      else return this.close();
+      else if (this.queries[this.page]) {
+        cx.stop_propagation();
+        return this.clearSearch(this.page, cx);
+      } else return this.close();
       this.handle.focus();
     } else if ((k === "cmd-f" || (k === "/" && !this.searching)) && this.inputs[this.page] && !this.detail) {
       this.inputs[this.page].focus();
@@ -804,11 +816,7 @@ export default class ModHub extends View {
           .child(icon("search", 15, t.dim))
           .child(div().flex_1().min_w(0).text_size(13.5).child(Input.new(input).h(30).text_color(t.foreground)))
           .when(Boolean(q), (el) =>
-            el.child(iconButton(t, `mh-clear-${id}`, "x", "Clear", (_e, cx) => {
-              input.set_value("");
-              this.queries[id] = "";
-              cx.notify();
-            }, { size: 22 }))),
+            el.child(iconButton(t, `mh-clear-${id}`, "x", "Clear search (Esc)", (_e, cx) => this.clearSearch(id, cx), { size: 22 }))),
       )
       .when(Boolean(extra), (el) => el.child(extra));
   }

@@ -296,3 +296,31 @@ test("a collapsed sidebar opens the full Mod Hub from its icon", async () => {
     await h.cleanup();
   }
 });
+
+test("Escape unwinds details, then the search, then the window", async () => {
+  const h = await setup();
+  try {
+    h.view.inputs.discover.type("lanes", h.cx);
+    await h.click("mh-card-ann/herdr-git-graph#");
+    const esc = () => h.view.key({ key: "escape" }, h.cx);
+    esc();
+    assert.equal(h.view.queries.discover, "lanes");
+    esc();
+    assert.equal(h.view.inputs.discover.value(), "");
+    assert.match(text(h.render()), /30 mods/);
+    assert.deepEqual(h.harness.closed, []);
+    esc();
+    assert.deepEqual(h.harness.closed, ["o1"]);
+  } finally { await h.cleanup(); }
+});
+
+test("repeated refresh presses share one gallery request", async () => {
+  const h = await setup();
+  try {
+    let calls = 0;
+    h.view.hub.fetchIndex = async () => { calls++; return h.view.index; };
+    await Promise.all([h.view.refreshIndex(h.cx), h.view.refreshIndex(h.cx)]);
+    assert.equal(calls, 1);
+    assert.equal(h.view.refreshing, false);
+  } finally { await h.cleanup(); }
+});
